@@ -12,7 +12,7 @@ async function main() {
     console.log(`Found ${organizations.length} organizations\n`);
 
     if (organizations.length > 0) {
-      organizations.forEach(async (org) => {
+      for (const org of organizations) {
         console.log(`Loading details for: ${org.name} (${org.id})`);
 
         const details = await organizationService.getOrganizationDetails(org.id);
@@ -26,6 +26,7 @@ async function main() {
         console.log(`  Medium Events: ${report.eventsBySeverity.medium}`);
         console.log(`  Low Events: ${report.eventsBySeverity.low}\n`);
         console.log('  Application Security Reports:');
+
         report.applications.forEach((appReport) => {
           console.log(`    - ${appReport.applicationName} (${appReport.applicationId})`);
           console.log(`      Environment: ${appReport.environment}`);
@@ -35,8 +36,8 @@ async function main() {
           console.log(`      High Events: ${appReport.highEventCount}`);
           console.log(`      Affected Users: ${appReport.affectedUserCount}`);
           console.log(`      Latest Event At: ${appReport.latestEventAt || 'N/A'}\n`);
-        });
-      });
+          });
+      }
     }
 
     console.log('\nCompleted successfully');

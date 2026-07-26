@@ -72,6 +72,16 @@ export class OrganizationService {
     }
   }
 
+  private reportComparator(a: ApplicationSecurityReport, b: ApplicationSecurityReport): number {
+    if (a.criticalEventCount !== b.criticalEventCount) {
+      return b.criticalEventCount - a.criticalEventCount;
+    }
+    if (a.highEventCount !== b.highEventCount) {
+      return b.highEventCount - a.highEventCount;
+    }
+    return a.applicationName.localeCompare(b.applicationName);
+  }
+
   async getOrganizationSecurityReport(organizationId: string): Promise<OrganizationSecurityReport> {
     const apps = await this.getAllPages((page, pageSize) => 
       this.apiClient.getApplications(organizationId, page, pageSize));
@@ -94,15 +104,7 @@ export class OrganizationService {
       )
     );
 
-    applicationReports.sort((a, b) => {
-      if (a.criticalEventCount !== b.criticalEventCount) {
-        return b.criticalEventCount - a.criticalEventCount;
-      }
-      if (a.highEventCount !== b.highEventCount) {
-        return b.highEventCount - a.highEventCount;
-      }
-      return b.applicationName.localeCompare(a.applicationName);
-    });
+    applicationReports.sort(this.reportComparator);
 
     return {
       organizationId,
