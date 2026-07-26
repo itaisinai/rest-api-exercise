@@ -35,8 +35,15 @@ async function main() {
           console.log(`      Critical Events: ${appReport.criticalEventCount}`);
           console.log(`      High Events: ${appReport.highEventCount}`);
           console.log(`      Affected Users: ${appReport.affectedUserCount}`);
-          console.log(`      Latest Event At: ${appReport.latestEventAt || 'N/A'}\n`);
+          console.log(`      Latest Event At: ${appReport.latestEventAt || 'N/A'}`);
+          console.log(`      Warnings:`);
+          report.warnings
+            .filter(warning => warning.applicationId === appReport.applicationId)
+            .forEach(warning => {
+              console.log(`        - ${warning.message}`);
+            });
           });
+          console.log('\n');
       }
     }
 

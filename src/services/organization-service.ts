@@ -1,4 +1,4 @@
-import type { Application, ApplicationSecurityReport, Organization, OrganizationSecurityReport, SecurityEvent } from '../types.js';
+import type { Application, ApplicationReportWarning, ApplicationSecurityReport, Organization, OrganizationSecurityReport, SecurityEvent } from '../types.js';
 
 import { SentinelApiClient } from '../clients/sentinel-api.js';
 
@@ -82,60 +82,66 @@ export class OrganizationService {
     return a.applicationName.localeCompare(b.applicationName);
   }
 
-  private async fetchAllSecurityEventsForApplications(applications: Application[]): Promise<SecurityEvent[][]> {
+  private async fetchAllSecurityEventsForApplications(applications: Application[]): Promise<[SecurityEvent[][], failed: ApplicationReportWarning[]]> {
     const securityEventsByAppResults = await Promise.allSettled(applications.map(app => this.getAllPages((page, pageSize) => 
       this.apiClient.getSecurityEvents(app.id, page, pageSize))));
     
     const successfulResults: SecurityEvent[][] = [];
-    const failedResults: Error[] = [];
+    const failedResults: ApplicationReportWarning[] = [];
 
     securityEventsByAppResults.map(result => { 
       if (result.status === 'fulfilled') {
         successfulResults.push(result.value);
       } else {
-        failedResults.push(result.reason);
+        failedResults.push({ applicationId: result.reason.applicationId, message: result.reason.message });
       }
     });
 
     if (failedResults.length > 0) {
       console.error(`Failed to fetch security events for ${failedResults.length} applications:`, failedResults);
     }
-    return successfulResults;
+    return [successfulResults, failedResults];
   }
 
   async getOrganizationSecurityReport(organizationId: string): Promise<OrganizationSecurityReport> {
-    const apps = await this.getAllPages((page, pageSize) => 
-      this.apiClient.getApplications(organizationId, page, pageSize));
-    const users = await this.getAllPages((page, pageSize) => 
-      this.apiClient.getUsers(organizationId, page, pageSize));
-    
-    const securityEventsByApp = await this.fetchAllSecurityEventsForApplications(apps);
-    const allSecurityEvents = securityEventsByApp.flat();
-    const applicationReports = apps.map((app, index) =>
-      this.getApplicationSecurityReport(
-        app,
-        securityEventsByApp[index] ?? []
-      )
-    ).sort(this.reportComparator);
+    try {
+      const apps = await this.getAllPages((page, pageSize) => 
+        this.apiClient.getApplications(organizationId, page, pageSize));
+      const users = await this.getAllPages((page, pageSize) => 
+        this.apiClient.getUsers(organizationId, page, pageSize));
+      
+      const [securityEventsByApp, warnings] = await this.fetchAllSecurityEventsForApplications(apps);
+      const allSecurityEvents = securityEventsByApp.flat();
+      const applicationReports = apps.map((app, index) =>
+        this.getApplicationSecurityReport(
+          app,
+          securityEventsByApp[index] ?? []
+        )
+      ).sort(this.reportComparator);
 
-    const organizationDetails = await this.apiClient.getOrganization(organizationId);
-    const dateBefore30Days = (new Date(Date.now() - 30 * 24 * 60 * 60 * 1000)).toISOString();
+      const organizationDetails = await this.apiClient.getOrganization(organizationId);
+      const dateBefore30Days = (new Date(Date.now() - 30 * 24 * 60 * 60 * 1000)).toISOString();
 
-    return {
-      organizationId,
-      organizationName: organizationDetails.name,
-      applicationCount: apps.length,
-      activeApplicationCount: apps.filter(app => app.status === 'active').length,
-      userCount: users.length,
-      activeUserCount: users.filter(user => user.lastLoginAt && user.lastLoginAt > dateBefore30Days).length,
-      totalSecurityEvents: allSecurityEvents.length,
-      eventsBySeverity: {
-        critical: allSecurityEvents.filter(event => event.severity === 'critical').length,
-        high: allSecurityEvents.filter(event => event.severity === 'high').length,
-        medium: allSecurityEvents.filter(event => event.severity === 'medium').length,
-        low: allSecurityEvents.filter(event => event.severity === 'low').length,
-      },
-      applications: applicationReports,
+      return {
+        organizationId,
+        organizationName: organizationDetails.name,
+        applicationCount: apps.length,
+        activeApplicationCount: apps.filter(app => app.status === 'active').length,
+        userCount: users.length,
+        activeUserCount: users.filter(user => user.lastLoginAt && user.lastLoginAt > dateBefore30Days).length,
+        totalSecurityEvents: allSecurityEvents.length,
+        eventsBySeverity: {
+          critical: allSecurityEvents.filter(event => event.severity === 'critical').length,
+          high: allSecurityEvents.filter(event => event.severity === 'high').length,
+          medium: allSecurityEvents.filter(event => event.severity === 'medium').length,
+          low: allSecurityEvents.filter(event => event.severity === 'low').length,
+        },
+        applications: applicationReports,
+        warnings
+      }
+    } catch (error) {
+      console.error(`Failed to fetch organization security report for ID ${organizationId}:`, error);
+      throw error;
     }
   }
 }

@@ -51,6 +51,11 @@ export interface ApiError {
   details?: unknown;
 }
 
+export interface ApplicationReportWarning {
+  applicationId: string;
+  message: string;
+}
+
 export interface ApplicationSecurityReport {
   applicationId: string;
   applicationName: string;
@@ -73,4 +78,5 @@ export interface OrganizationSecurityReport {
   totalSecurityEvents: number;
   eventsBySeverity: { critical: number; high: number; medium: number; low: number; };
   applications: ApplicationSecurityReport[];
+  warnings: ApplicationReportWarning[];
 }
