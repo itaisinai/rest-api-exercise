@@ -82,25 +82,29 @@ export class OrganizationService {
     return a.applicationName.localeCompare(b.applicationName);
   }
 
-  private async fetchAllSecurityEventsForApplications(applications: Application[]): Promise<[SecurityEvent[][], failed: ApplicationReportWarning[]]> {
-    const securityEventsByAppResults = await Promise.allSettled(applications.map(app => this.getAllPages((page, pageSize) => 
-      this.apiClient.getSecurityEvents(app.id, page, pageSize))));
+  private async fetchAllSecurityEventsForApplications(
+    applications: Application[]
+  ): Promise<{ 
+    securityEventsByApp: SecurityEvent[][]; 
+    warnings: ApplicationReportWarning[] 
+  }> {
+    const securityEventsByAppResults = await Promise.allSettled(
+      applications.map(app => 
+        this.getAllPages((page, pageSize) => this.apiClient.getSecurityEvents(app.id, page, pageSize))
+      ));
     
-    const successfulResults: SecurityEvent[][] = [];
-    const failedResults: ApplicationReportWarning[] = [];
+    const warnings: ApplicationReportWarning[] = [];
 
-    securityEventsByAppResults.map(result => { 
+    const securityEventsByApp = securityEventsByAppResults.map((result, index) => { 
       if (result.status === 'fulfilled') {
-        successfulResults.push(result.value);
-      } else {
-        failedResults.push({ applicationId: result.reason.applicationId, message: result.reason.message });
+        return result.value;
       }
+            
+      warnings.push({ applicationId: applications[index].id, message: 'Failed to fetch security events for this application.' });
+      return [];
     });
 
-    if (failedResults.length > 0) {
-      console.error(`Failed to fetch security events for ${failedResults.length} applications:`, failedResults);
-    }
-    return [successfulResults, failedResults];
+    return {securityEventsByApp, warnings};
   }
 
   async getOrganizationSecurityReport(organizationId: string): Promise<OrganizationSecurityReport> {
@@ -110,7 +114,7 @@ export class OrganizationService {
       const users = await this.getAllPages((page, pageSize) => 
         this.apiClient.getUsers(organizationId, page, pageSize));
       
-      const [securityEventsByApp, warnings] = await this.fetchAllSecurityEventsForApplications(apps);
+      const { securityEventsByApp, warnings } = await this.fetchAllSecurityEventsForApplications(apps);
       const allSecurityEvents = securityEventsByApp.flat();
       const applicationReports = apps.map((app, index) =>
         this.getApplicationSecurityReport(

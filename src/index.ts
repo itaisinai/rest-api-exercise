@@ -36,17 +36,19 @@ async function main() {
           console.log(`      High Events: ${appReport.highEventCount}`);
           console.log(`      Affected Users: ${appReport.affectedUserCount}`);
           console.log(`      Latest Event At: ${appReport.latestEventAt || 'N/A'}`);
-          console.log(`      Warnings:`);
-          report.warnings
-            .filter(warning => warning.applicationId === appReport.applicationId)
-            .forEach(warning => {
-              console.log(`        - ${warning.message}`);
-            });
+          console.log('\n');
+        });
+
+        if (report.warnings.length > 0) {
+          console.log('  Warnings:');
+          report.warnings.forEach((warning) => {
+            console.log(`    - Application ID: ${warning.applicationId}, Message: ${warning.message}`);
           });
           console.log('\n');
+        }
       }
     }
-
+    
     console.log('\nCompleted successfully');
   } catch (error) {
     console.error('Error:', error);
