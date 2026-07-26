@@ -1,13 +1,11 @@
-import { SentinelApiClient } from './clients/sentinel-api.js';
 import { OrganizationService } from './services/organization-service.js';
-import { SecurityEventService } from './services/security-event-service.js';
+import { SentinelApiClient } from './clients/sentinel-api.js';
 
 async function main() {
   console.log('Sentinel Security Monitor - Starting...\n');
 
   const apiClient = new SentinelApiClient();
   const organizationService = new OrganizationService(apiClient);
-  const securityEventService = new SecurityEventService(apiClient);
 
   try {
     const organizations = await organizationService.listOrganizations();
@@ -24,13 +22,12 @@ async function main() {
       if (details.applications.length > 0) {
         const firstApp = details.applications[0];
         console.log(`Checking security events for: ${firstApp.name} (${firstApp.id})`);
-
-        const summary = await securityEventService.getEventSummary(firstApp.id);
-        console.log(`  Total events: ${summary.totalEvents}`);
-        console.log(`  Critical: ${summary.criticalCount}`);
-        console.log(`  High: ${summary.highCount}`);
-        console.log(`  Medium: ${summary.mediumCount}`);
-        console.log(`  Low: ${summary.lowCount}`);
+        const report = await organizationService.getOrganizationSecurityReport(firstOrg.id);
+        console.log(`  Total Security Events: ${report.totalSecurityEvents}`);
+        console.log(`  Critical Events: ${report.eventsBySeverity.critical}`);
+        console.log(`  High Events: ${report.eventsBySeverity.high}`);
+        console.log(`  Medium Events: ${report.eventsBySeverity.medium}`);
+        console.log(`  Low Events: ${report.eventsBySeverity.low}\n`);
       }
     }
 
