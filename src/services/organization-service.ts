@@ -87,6 +87,23 @@ export class OrganizationService {
     const organizationDetails = await this.apiClient.getOrganization(organizationId);
     const dateBefore30Days = (new Date(Date.now() - 30 * 24 * 60 * 60 * 1000)).toISOString();
 
+    const applicationReports = apps.map((app, index) =>
+      this.getApplicationSecurityReport(
+        app,
+        securityEventsByApp[index] ?? []
+      )
+    );
+
+    applicationReports.sort((a, b) => {
+      if (a.criticalEventCount !== b.criticalEventCount) {
+        return b.criticalEventCount - a.criticalEventCount;
+      }
+      if (a.highEventCount !== b.highEventCount) {
+        return b.highEventCount - a.highEventCount;
+      }
+      return b.applicationName.localeCompare(a.applicationName);
+    });
+
     return {
       organizationId,
       organizationName: organizationDetails.name,
@@ -101,7 +118,7 @@ export class OrganizationService {
         medium: allSecurityEvents.filter(event => event.severity === 'medium').length,
         low: allSecurityEvents.filter(event => event.severity === 'low').length,
       },
-      applications: apps.map(app => this.getApplicationSecurityReport(app, securityEventsByApp[apps.indexOf(app)] || [])),
+      applications: applicationReports,
     }
   }
 }

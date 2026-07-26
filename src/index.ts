@@ -19,16 +19,23 @@ async function main() {
         console.log(`  Applications: ${details.applicationCount}`);
         console.log(`  Tier: ${details.organization.tier}\n`);
 
-        if (details.applications.length > 0) {
-          const firstApp = details.applications[0];
-          console.log(`Checking security events for: ${firstApp.name} (${firstApp.id})`);
-          const report = await organizationService.getOrganizationSecurityReport(org.id);
-          console.log(`  Total Security Events: ${report.totalSecurityEvents}`);
-          console.log(`  Critical Events: ${report.eventsBySeverity.critical}`);
-          console.log(`  High Events: ${report.eventsBySeverity.high}`);
-          console.log(`  Medium Events: ${report.eventsBySeverity.medium}`);
-          console.log(`  Low Events: ${report.eventsBySeverity.low}\n`);
-        }
+        const report = await organizationService.getOrganizationSecurityReport(org.id);
+        console.log(`  Total Security Events: ${report.totalSecurityEvents}`);
+        console.log(`  Critical Events: ${report.eventsBySeverity.critical}`);
+        console.log(`  High Events: ${report.eventsBySeverity.high}`);
+        console.log(`  Medium Events: ${report.eventsBySeverity.medium}`);
+        console.log(`  Low Events: ${report.eventsBySeverity.low}\n`);
+        console.log('  Application Security Reports:');
+        report.applications.forEach((appReport) => {
+          console.log(`    - ${appReport.applicationName} (${appReport.applicationId})`);
+          console.log(`      Environment: ${appReport.environment}`);
+          console.log(`      Status: ${appReport.status}`);
+          console.log(`      Total Events: ${appReport.totalEvents}`);
+          console.log(`      Critical Events: ${appReport.criticalEventCount}`);
+          console.log(`      High Events: ${appReport.highEventCount}`);
+          console.log(`      Affected Users: ${appReport.affectedUserCount}`);
+          console.log(`      Latest Event At: ${appReport.latestEventAt || 'N/A'}\n`);
+        });
       });
     }
 
