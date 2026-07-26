@@ -111,10 +111,13 @@ export class OrganizationService {
 
   async getOrganizationSecurityReport(organizationId: string): Promise<OrganizationSecurityReport> {
     try {
-      const apps = await this.getAllPages((page, pageSize) => 
+      const appsRequest = this.getAllPages((page, pageSize) => 
         this.apiClient.getApplications(organizationId, page, pageSize));
-      const users = await this.getAllPages((page, pageSize) => 
+      const usersRequest = this.getAllPages((page, pageSize) => 
         this.apiClient.getUsers(organizationId, page, pageSize));
+      const organizationDetailsRequest = this.apiClient.getOrganization(organizationId);
+
+      const [apps, users, organizationDetails] = await Promise.all([appsRequest, usersRequest, organizationDetailsRequest]);
       
       const { securityEventsByApp, warnings } = await this.fetchAllSecurityEventsForApplications(apps);
       const allSecurityEvents = securityEventsByApp.flat();
@@ -125,7 +128,6 @@ export class OrganizationService {
         )
       ).sort(this.reportComparator);
 
-      const organizationDetails = await this.apiClient.getOrganization(organizationId);
       const dateBefore30Days = (new Date(Date.now() - 30 * 24 * 60 * 60 * 1000)).toISOString();
 
       return {
