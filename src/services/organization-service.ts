@@ -56,8 +56,10 @@ export class OrganizationService {
   }
 
   private getApplicationSecurityReport(app: Application, securityEvents: SecurityEvent[]): ApplicationSecurityReport {
-    securityEvents
-      .sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
+    // find last event timestamp for this application
+    const lastEvent = securityEvents.reduce((latest, event) => {
+      return !latest || new Date(event.timestamp) > new Date(latest.timestamp) ? event : latest;
+    }, null as SecurityEvent | null);
 
     return {
       applicationId: app.id,
@@ -68,7 +70,7 @@ export class OrganizationService {
       criticalEventCount: securityEvents.filter(event => event.severity === 'critical').length,
       highEventCount: securityEvents.filter(event => event.severity === 'high').length,
       affectedUserCount: new Set(securityEvents.filter(event => event.userId).map(event => event.userId)).size,
-      latestEventAt: securityEvents[0]?.timestamp || null,
+      latestEventAt: lastEvent?.timestamp || null,
     }
   }
 
