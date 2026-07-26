@@ -82,29 +82,44 @@ export class OrganizationService {
     return a.applicationName.localeCompare(b.applicationName);
   }
 
+  private async fetchAllSecurityEventsForApplications(applications: Application[]): Promise<SecurityEvent[][]> {
+    const securityEventsByAppResults = await Promise.allSettled(applications.map(app => this.getAllPages((page, pageSize) => 
+      this.apiClient.getSecurityEvents(app.id, page, pageSize))));
+    
+    const successfulResults: SecurityEvent[][] = [];
+    const failedResults: Error[] = [];
+
+    securityEventsByAppResults.map(result => { 
+      if (result.status === 'fulfilled') {
+        successfulResults.push(result.value);
+      } else {
+        failedResults.push(result.reason);
+      }
+    });
+
+    if (failedResults.length > 0) {
+      console.error(`Failed to fetch security events for ${failedResults.length} applications:`, failedResults);
+    }
+    return successfulResults;
+  }
+
   async getOrganizationSecurityReport(organizationId: string): Promise<OrganizationSecurityReport> {
     const apps = await this.getAllPages((page, pageSize) => 
       this.apiClient.getApplications(organizationId, page, pageSize));
     const users = await this.getAllPages((page, pageSize) => 
       this.apiClient.getUsers(organizationId, page, pageSize));
     
-    // map each application to its security events
-    const securityEventsByApp = await Promise.all(apps.map(app => this.getAllPages((page, pageSize) => 
-      this.apiClient.getSecurityEvents(app.id, page, pageSize))));
-
+    const securityEventsByApp = await this.fetchAllSecurityEventsForApplications(apps);
     const allSecurityEvents = securityEventsByApp.flat();
-
-    const organizationDetails = await this.apiClient.getOrganization(organizationId);
-    const dateBefore30Days = (new Date(Date.now() - 30 * 24 * 60 * 60 * 1000)).toISOString();
-
     const applicationReports = apps.map((app, index) =>
       this.getApplicationSecurityReport(
         app,
         securityEventsByApp[index] ?? []
       )
-    );
+    ).sort(this.reportComparator);
 
-    applicationReports.sort(this.reportComparator);
+    const organizationDetails = await this.apiClient.getOrganization(organizationId);
+    const dateBefore30Days = (new Date(Date.now() - 30 * 24 * 60 * 60 * 1000)).toISOString();
 
     return {
       organizationId,
