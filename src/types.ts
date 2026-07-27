@@ -50,3 +50,33 @@ export interface ApiError {
   message: string;
   details?: unknown;
 }
+
+export interface ApplicationReportWarning {
+  applicationId: string;
+  message: string;
+}
+
+export interface ApplicationSecurityReport {
+  applicationId: string;
+  applicationName: string;
+  environment: string;
+  status: string;
+  totalEvents: number;
+  criticalEventCount: number;
+  highEventCount: number;
+  affectedUserCount: number;
+  latestEventAt: string | null;
+}
+
+export interface OrganizationSecurityReport {
+  organizationId: string;
+  organizationName: string;
+  applicationCount: number;
+  activeApplicationCount: number;
+  userCount: number;
+  activeUserCount: number;
+  totalSecurityEvents: number;
+  eventsBySeverity: { critical: number; high: number; medium: number; low: number; };
+  applications: ApplicationSecurityReport[];
+  warnings: ApplicationReportWarning[];
+}

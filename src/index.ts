@@ -1,39 +1,54 @@
-import { SentinelApiClient } from './clients/sentinel-api.js';
 import { OrganizationService } from './services/organization-service.js';
-import { SecurityEventService } from './services/security-event-service.js';
+import { SentinelApiClient } from './clients/sentinel-api.js';
 
 async function main() {
   console.log('Sentinel Security Monitor - Starting...\n');
 
   const apiClient = new SentinelApiClient();
   const organizationService = new OrganizationService(apiClient);
-  const securityEventService = new SecurityEventService(apiClient);
 
   try {
     const organizations = await organizationService.listOrganizations();
     console.log(`Found ${organizations.length} organizations\n`);
 
     if (organizations.length > 0) {
-      const firstOrg = organizations[0];
-      console.log(`Loading details for: ${firstOrg.name} (${firstOrg.id})`);
+      for (const org of organizations) {
+        console.log(`Loading details for: ${org.name} (${org.id})`);
 
-      const details = await organizationService.getOrganizationDetails(firstOrg.id);
-      console.log(`  Applications: ${details.applicationCount}`);
-      console.log(`  Tier: ${details.organization.tier}\n`);
+        const details = await organizationService.getOrganizationDetails(org.id);
+        console.log(`  Applications: ${details.applicationCount}`);
+        console.log(`  Tier: ${details.organization.tier}\n`);
 
-      if (details.applications.length > 0) {
-        const firstApp = details.applications[0];
-        console.log(`Checking security events for: ${firstApp.name} (${firstApp.id})`);
+        const report = await organizationService.getOrganizationSecurityReport(org.id);
+        console.log(`  Total Security Events: ${report.totalSecurityEvents}`);
+        console.log(`  Critical Events: ${report.eventsBySeverity.critical}`);
+        console.log(`  High Events: ${report.eventsBySeverity.high}`);
+        console.log(`  Medium Events: ${report.eventsBySeverity.medium}`);
+        console.log(`  Low Events: ${report.eventsBySeverity.low}\n`);
+        console.log('  Application Security Reports:');
 
-        const summary = await securityEventService.getEventSummary(firstApp.id);
-        console.log(`  Total events: ${summary.totalEvents}`);
-        console.log(`  Critical: ${summary.criticalCount}`);
-        console.log(`  High: ${summary.highCount}`);
-        console.log(`  Medium: ${summary.mediumCount}`);
-        console.log(`  Low: ${summary.lowCount}`);
+        report.applications.forEach((appReport) => {
+          console.log(`    - ${appReport.applicationName} (${appReport.applicationId})`);
+          console.log(`      Environment: ${appReport.environment}`);
+          console.log(`      Status: ${appReport.status}`);
+          console.log(`      Total Events: ${appReport.totalEvents}`);
+          console.log(`      Critical Events: ${appReport.criticalEventCount}`);
+          console.log(`      High Events: ${appReport.highEventCount}`);
+          console.log(`      Affected Users: ${appReport.affectedUserCount}`);
+          console.log(`      Latest Event At: ${appReport.latestEventAt || 'N/A'}`);
+          console.log('\n');
+        });
+
+        if (report.warnings.length > 0) {
+          console.log('  Warnings:');
+          report.warnings.forEach((warning) => {
+            console.log(`    - Application ID: ${warning.applicationId}, Message: ${warning.message}`);
+          });
+          console.log('\n');
+        }
       }
     }
-
+    
     console.log('\nCompleted successfully');
   } catch (error) {
     console.error('Error:', error);
